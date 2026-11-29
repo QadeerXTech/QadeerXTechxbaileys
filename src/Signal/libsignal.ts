@@ -21,6 +21,7 @@ import { SenderKeyName } from './Group/sender-key-name'
 import { SenderKeyRecord } from './Group/sender-key-record'
 import { GroupCipher, GroupSessionBuilder, SenderKeyDistributionMessage } from './Group'
 import { LIDMappingStore } from './lid-mapping'
+import { BadMacHealTracker, badMacHealConfigFromEnv, isStaleSessionError } from './badmac-heal'
 
 /** Extract identity key from PreKeyWhisperMessage for identity change detection */
 function extractIdentityFromPkmsg(ciphertext: Uint8Array): Uint8Array | undefined {
@@ -54,6 +55,31 @@ export function makeLibSignalRepository(
 ): SignalRepositoryWithLIDStore {
 	const lidMapping = new LIDMappingStore(auth.keys as SignalKeyStoreWithTransaction, logger, pnToLIDFunc)
 	const storage = signalStorage(auth, lidMapping)
+
+	const badMacHeal = new BadMacHealTracker(badMacHealConfigFromEnv())
+
+	// Drop ONLY the failing sender's session record (plus its PN/LID
+	// counterpart) so the next message establishes a fresh session. Uses the
+	// repository's own deleteSession, which writes nothing outside the
+	// `session` key category — credentials are unreachable from here.
+	// Never throws: a failed heal must never break the decrypt path.
+	const healStaleSession = async (jid: string) => {
+		try {
+			const jids = [jid]
+			const counterpart =
+				isLidUser(jid) || isHostedLidUser(jid)
+					? await lidMapping.getPNForLID(jid)
+					: await lidMapping.getLIDForPN(jid)
+			if (counterpart && counterpart !== jid) {
+				jids.push(counterpart)
+			}
+
+			await repository.deleteSession(jids)
+			logger.warn({ jid, jids }, '[BADMAC-HEAL] dropped stale session after repeated Bad MAC failures')
+		} catch (err) {
+			logger.debug({ jid, err }, '[BADMAC-HEAL] heal attempt failed; continuing without it')
+		}
+	}
 
 	const parsedKeys = auth.keys as SignalKeyStoreWithTransaction
 	const migratedSessionCache = new LRUCache<string, true>({
@@ -146,9 +172,22 @@ export function makeLibSignalRepository(
 
 			// If it's not a sync message, we need to ensure atomicity
 			// For regular messages, we use a transaction to ensure atomicity
-			return parsedKeys.transaction(async () => {
-				return await doDecrypt()
-			}, jid)
+			try {
+				return await parsedKeys.transaction(async () => {
+					return await doDecrypt()
+				}, jid)
+			} catch (err) {
+				// A stale local session record fails MAC verification on every
+				// message from that sender, forever. Count the failures; when
+				// the tracker decides, drop the stale record (outside the
+				// failed transaction) so the next message re-establishes the
+				// session. The original error is always rethrown unchanged.
+				if (isStaleSessionError(err) && badMacHeal.noteFailure(jid)) {
+					await healStaleSession(jid)
+				}
+
+				throw err
+			}
 		},
 
 		async encryptMessage({ jid, data }) {
