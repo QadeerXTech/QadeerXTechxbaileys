@@ -86,6 +86,12 @@ describe('isStaleSessionError', () => {
 		expect(isStaleSessionError(new Error('No matching sessions found for message'))).toBe(true)
 	})
 
+	it('matches the live decrypt error seen in production logs', () => {
+		expect(isStaleSessionError(new Error('Failed to decrypt message with any known session, message type: msg'))).toBe(
+			true
+		)
+	})
+
 	it('ignores unrelated errors', () => {
 		expect(isStaleSessionError(new Error('No session record'))).toBe(false)
 		expect(isStaleSessionError(new Error('Connection closed'))).toBe(false)

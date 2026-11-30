@@ -41,12 +41,15 @@ export declare function badMacHealConfigFromEnv(env?: NodeJS.ProcessEnv): BadMac
 /** True when an error is a Signal MAC verification failure (stale session). */
 /**
  * True when a decrypt error means the stored session record for this sender
- * can no longer decrypt their messages. libsignal surfaces this two ways:
- * the raw MAC failure ('Bad MAC', thrown by its crypto layer) and, on the
- * regular-message path, the aggregate SessionError 'No matching sessions
- * found for message' — thrown by decryptWithSessions after every session in
- * the record failed. A missing record ('No session record') is NOT matched:
- * that state already heals itself on the next pre-key message.
+ * can no longer decrypt their messages. libsignal surfaces this three ways:
+ * the raw MAC failure ('Bad MAC', thrown by its crypto layer), the aggregate
+ * SessionError 'No matching sessions found for message' — thrown by
+ * decryptWithSessions after every session in the record failed — and the
+ * live decrypt error 'Failed to decrypt message with any known session...'
+ * seen in production logs (SessionCipher.decryptWithSessions stack), which
+ * matches neither of the first two. A missing record ('No session record')
+ * is NOT matched: that state already heals itself on the next pre-key
+ * message.
  */
 export declare function isStaleSessionError(err: unknown): boolean;
 export declare class BadMacHealTracker {
