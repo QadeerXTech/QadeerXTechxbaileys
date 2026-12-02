@@ -522,11 +522,7 @@ Back the folder up if the session matters — on hosts with ephemeral disks (Her
 - **Stream errors no longer hang** — download streams forward source errors so a mid-download drop destroys the stream instead of hanging forever; upload responses reject cleanly on error instead of leaving a hung promise.
 - **Newsletter media paths** — channel media uploads use dedicated newsletter paths with server thumbnail/transcode flags, so channel media renders correctly for followers.
 
-The reliability fixes above were adapted from [@qadeer-xtech/stablebail](https://github.com/Qadeer-Xtech/stablebail) 1.0.3 (MIT) — see its README for the original descriptions.
 
-### New: interactive messages (buttons / lists / carousel)
-
-`sendMessage` now accepts `buttons`, `carousel` and `legacyButtons` — see [Interactive Messages](#-interactive-messages). The interactive builder was also adapted from [@qadeer-xtech/stablebail](https://github.com/Qadeer-Xtech/stablebail) (MIT).
 
 ---
 
