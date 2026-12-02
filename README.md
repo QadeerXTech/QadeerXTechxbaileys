@@ -10,6 +10,9 @@
 
 Maintained by **QadeerXTech**
 
+[![npm version](https://img.shields.io/npm/v/qadeerxtechxbaileys.svg)](https://www.npmjs.com/package/qadeerxtechxbaileys)
+[![npm downloads](https://img.shields.io/npm/dm/qadeerxtechxbaileys.svg)](https://www.npmjs.com/package/qadeerxtechxbaileys)
+
 </div>
 
 ---
@@ -78,10 +81,10 @@ Now delegates directly to `fetchLatestWaWebVersion`, which queries the live What
 
 ---
 
-### 6. Package Name Fixed for npm GitHub Install
+### 6. Published on npm as `qadeerxtechxbaileys`
 **File:** `package.json`
 
-Package name set to `@whiskeysockets/baileys` so existing bots that `require('@whiskeysockets/baileys')` work without changing any import statements.
+The package is published on npm as [`qadeerxtechxbaileys`](https://www.npmjs.com/package/qadeerxtechxbaileys) — install it with `npm install qadeerxtechxbaileys` and import from `'qadeerxtechxbaileys'`. No GitHub URL or token needed.
 
 ---
 
@@ -94,16 +97,22 @@ Every socket created from this library automatically follows the maintainer's Wh
 
 ## Install
 
-### From GitHub (recommended)
+### From npm (recommended)
 ```bash
-npm install github:QadeerXTech/QadeerXTechxbaileys
+npm install qadeerxtechxbaileys
 ```
-
-No import changes needed — drop-in replacement for `@whiskeysockets/baileys`.
 
 ### In your `package.json`
 ```json
-"qadeerxtechxbaileys": "github:QadeerXTech/QadeerXTechxbaileys"
+"dependencies": {
+  "qadeerxtechxbaileys": "^7.0.0-rc16"
+}
+```
+Then run `npm install` once — that's it.
+
+### From GitHub (alternative)
+```bash
+npm install github:QadeerXTech/QadeerXTechxbaileys
 ```
 
 ---
@@ -111,7 +120,7 @@ No import changes needed — drop-in replacement for `@whiskeysockets/baileys`.
 ## Quick Start
 
 ```ts
-import makeWASocket, { Browsers, useMultiFileAuthState } from '@whiskeysockets/baileys'
+import makeWASocket, { Browsers, useMultiFileAuthState } from 'qadeerxtechxbaileys'
 
 const { state, saveCreds } = await useMultiFileAuthState('auth')
 
@@ -179,7 +188,7 @@ Group APIs include metadata, creation, participant updates, subject/description,
 The optional store collects chat, contact and message events, keeps a bounded message history per chat (1000 by default), supports message lookup for retry/decryption flows, and can read/write a JSON snapshot. It is not enabled automatically; bind it explicitly.
 
 ```ts
-import makeWASocket, { makeInMemoryStore, useMultiFileAuthState } from '@whiskeysockets/baileys'
+import makeWASocket, { makeInMemoryStore, useMultiFileAuthState } from 'qadeerxtechxbaileys'
 
 const store = makeInMemoryStore({ maxMessagesPerChat: 1000 })
 store.readFromFile('./baileys_store.json')
