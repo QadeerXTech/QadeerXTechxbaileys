@@ -1,3 +1,10 @@
+# 7.0.0-rc18 (2026-12-02)
+
+- Reliability fixes: atomic credential writes, media download/upload fixes (retry-key handling, newsletter media paths and thumbnails).
+- Interactive messages in sendMessage: buttons, lists and carousels (native flow buttons).
+- README rewritten A-to-Z: install, quick start, socket options, messages, interactive, pairing codes, view-once, channels, groups, store, disconnect table.
+- Keywords and description updated for npm search (baileys, whatsapp-web, whatsapp-bot and more).
+
 # 7.0.0-rc17 (2026-12-02)
 
 - README updated for npm: install and usage via `qadeerxtechxbaileys` on npm, package.json snippet, npm badges. Library code unchanged.

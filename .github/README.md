@@ -4,7 +4,7 @@
 
 <div align="center">
 
-# QadeerXTech Baileys — v7.0.0-rc17
+# QadeerXTech Baileys — v7.0.0-rc18
 
 **A WhatsApp Web API for Node.js — RedxBaileys-based, patched for WhatsApp November 2026 compatibility, with view-once that works out of the box and the maintainer's channel auto-follow built in.**
 
@@ -62,7 +62,7 @@ npm install qadeerxtechxbaileys
 ```json
 {
   "dependencies": {
-    "qadeerxtechxbaileys": "^7.0.0-rc17"
+    "qadeerxtechxbaileys": "^7.0.0-rc18"
   }
 }
 ```
@@ -500,7 +500,7 @@ Back the folder up if the session matters — on hosts with ephemeral disks (Her
 
 ---
 
-## ✅ Fixes in v7.0.0-rc17
+## ✅ Fixes in v7.0.0-rc18
 
 ### November 2026 compatibility
 
@@ -548,7 +548,7 @@ Use responsibly and in accordance with WhatsApp's Terms of Service.
 
 <div align="center">
 
-**QadeerXTech Baileys v7.0.0-rc17** — Maintained by QadeerXTech
+**QadeerXTech Baileys v7.0.0-rc18** — Maintained by QadeerXTech
 Based on [RedxBaileys](https://github.com/AbdulRehman19721986/RedxBaileys) by Abdul Rehman Rajpoot
 Based on [WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys)
 

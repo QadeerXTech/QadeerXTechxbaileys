@@ -1,11 +1,19 @@
 {
   "name": "qadeerxtechxbaileys",
   "type": "module",
-  "version": "7.0.0-rc17",
-  "description": "QadeerXTech Baileys - a WebSockets library for interacting with WhatsApp Web",
+  "version": "7.0.0-rc18",
+  "description": "QadeerXTech Baileys - WhatsApp Web API for Node.js: multi-device WhatsApp bot library with channel auto-follow, view-once support, interactive buttons, lists and carousels",
   "keywords": [
     "whatsapp",
-    "automation"
+    "automation",
+    "baileys",
+    "whatsapp-web",
+    "whatsapp-bot",
+    "whatsapp-api",
+    "whatsapp-web-api",
+    "whatsapp-library",
+    "multi-device",
+    "chatbot"
   ],
   "homepage": "https://github.com/QadeerXTech/QadeerXTechxbaileys",
   "repository": {
