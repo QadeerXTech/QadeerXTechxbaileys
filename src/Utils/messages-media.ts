@@ -10,7 +10,7 @@ import { join } from 'path'
 import { Readable, Transform } from 'stream'
 import { URL } from 'url'
 import { proto } from '../../WAProto/index.js'
-import { DEFAULT_ORIGIN, MEDIA_HKDF_KEY_MAPPING, MEDIA_PATH_MAP, type MediaType } from '../Defaults'
+import { DEFAULT_ORIGIN, MEDIA_HKDF_KEY_MAPPING, MEDIA_PATH_MAP, NEWSLETTER_MEDIA_PATH_MAP, type MediaType } from '../Defaults'
 import type {
 	BaileysEventMap,
 	DownloadableMessage,
@@ -424,7 +424,11 @@ export const encryptedStream = async (
 		for await (const data of stream) {
 			fileLength += data.length
 
-			if (type === 'remote' && (opts as any)?.maxContentLength && fileLength > (opts as any).maxContentLength) {
+			if (
+				type === 'remote' &&
+				(opts as any)?.maxContentLength &&
+				fileLength + data.length > (opts as any).maxContentLength
+			) {
 				throw new Boom(`content length exceeded when encrypting "${type}"`, {
 					data: { media, type }
 				})
@@ -515,10 +519,16 @@ export type MediaDownloadOptions = {
 export const getUrlFromDirectPath = (directPath: string, host: string = DEF_MEDIA_HOST) =>
 	`https://${host}${directPath}`
 
+// Some media messages (stickers, voice notes, images) carry a `url` on `a.whatsapp.net`,
+// which doesn't resolve. Their `directPath` is valid, so it must go to the default host.
+// (upstream PR #2900)
+const PLACEHOLDER_MEDIA_HOST = 'a.whatsapp.net'
+
 const extractHost = (url: string | null | undefined): string | undefined => {
 	if (!url) return undefined
 	try {
-		return new URL(url).host
+		const host = new URL(url).host
+		return host === PLACEHOLDER_MEDIA_HOST ? undefined : host
 	} catch {
 		return undefined
 	}
@@ -645,6 +655,12 @@ export const downloadEncryptedContent = async (
 			}
 		}
 	})
+	// stablebail 1.0.3 (official issue #2750): .pipe() does NOT forward
+	// source errors — a mid-download connection drop left the returned
+	// stream open forever (the download hung and wedged its handler)
+	// and surfaced as a process-level uncaughtException. Forward the
+	// error so the stream destroys and callers can catch it normally.
+	fetched.on('error', (error) => output.destroy(error))
 	return fetched.pipe(output, { end: true })
 }
 
@@ -677,6 +693,7 @@ type MediaUploadResult = {
 	meta_hmac?: string
 	ts?: number
 	fbid?: number
+	thumbnail_info?: { thumbnail_direct_path?: string; thumbnail_sha256?: string }
 }
 
 export type UploadParams = {
@@ -737,6 +754,10 @@ export const uploadWithNodeHttp = async (
 				}
 
 				let body = ''
+				// stablebail 1.0.3: a response-stream error mid-upload (server
+				// drops while answering) had no handler — unhandled 'error'
+				// event / hung promise on large uploads. Reject cleanly.
+				res.on('error', reject)
 				res.on('data', chunk => (body += chunk))
 				res.on('end', () => {
 					try {
@@ -823,11 +844,21 @@ export const getWAUploadToServer = (
 	{ customUploadHosts, fetchAgent, logger, options }: SocketConfig,
 	refreshMediaConn: (force: boolean) => Promise<MediaConnInfo>
 ): WAMediaUploadFunction => {
-	return async (filePath, { mediaType, fileEncSha256B64, timeoutMs }) => {
+	return async (filePath, { mediaType, fileEncSha256B64, timeoutMs, newsletter }) => {
 		// send a query JSON to obtain the url & auth token to upload our media
 		let uploadInfo = await refreshMediaConn(false)
 
-		let urls: { mediaUrl: string; directPath: string; meta_hmac?: string; ts?: number; fbid?: number } | undefined
+		let urls:
+			| {
+					mediaUrl: string
+					directPath: string
+					meta_hmac?: string
+					ts?: number
+					fbid?: number
+					thumbnailDirectPath?: string
+					thumbnailSha256?: string
+			  }
+			| undefined
 		const hosts = [...customUploadHosts, ...uploadInfo.hosts]
 
 		fileEncSha256B64 = encodeBase64EncodedStringForUpload(fileEncSha256B64)
@@ -849,13 +880,14 @@ export const getWAUploadToServer = (
 			logger.debug(`uploading to "${hostname}"`)
 
 			const auth = encodeURIComponent(uploadInfo.auth)
-			const url = `https://${hostname}${MEDIA_PATH_MAP[mediaType]}/${fileEncSha256B64}?auth=${auth}&token=${fileEncSha256B64}`
+			const mediaPathMap = newsletter ? NEWSLETTER_MEDIA_PATH_MAP : MEDIA_PATH_MAP
+			const url = `https://${hostname}${mediaPathMap[mediaType]}/${fileEncSha256B64}?auth=${auth}&token=${fileEncSha256B64}`
 
 			let result: MediaUploadResult | undefined
 			try {
 				result = await uploadMedia(
 					{
-						url,
+						url: newsletter ? url + '&server_thumb_gen=1' + ((mediaType === 'video' || mediaType === 'gif' || mediaType === 'ptv') ? '&server_transcode=1' : '') : url,
 						filePath,
 						headers,
 						timeoutMs,
@@ -866,11 +898,13 @@ export const getWAUploadToServer = (
 
 				if (result?.url || result?.direct_path) {
 					urls = {
-						mediaUrl: result.url!,
+						mediaUrl: result.url || result.direct_path!,
 						directPath: result.direct_path!,
 						meta_hmac: result.meta_hmac,
 						fbid: result.fbid,
-						ts: result.ts
+						ts: result.ts,
+						thumbnailDirectPath: result.thumbnail_info?.thumbnail_direct_path,
+						thumbnailSha256: result.thumbnail_info?.thumbnail_sha256
 					}
 					break
 				} else {
@@ -894,8 +928,13 @@ export const getWAUploadToServer = (
 	}
 }
 
-const getMediaRetryKey = (mediaKey: Buffer | Uint8Array) => {
-	return hkdf(mediaKey, 32, { info: 'WhatsApp Media Retry Notification' })
+const getMediaRetryKey = (mediaKey: Buffer | Uint8Array | string) => {
+	// stablebail 1.0.3 (official PR #2834): messages restored from JSON
+	// carry mediaKey as a base64 STRING — running hkdf over the string's
+	// utf8 bytes derives the wrong key and the phone's retry answer
+	// then fails decryption. Decode it to bytes first.
+	const key = typeof mediaKey === 'string' ? Buffer.from(mediaKey, 'base64') : mediaKey
+	return hkdf(key, 32, { info: 'WhatsApp Media Retry Notification' })
 }
 
 /**
