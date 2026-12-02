@@ -4,7 +4,7 @@
 
 <div align="center">
 
-# QadeerXTech Baileys — v7.0.0-rc16
+# QadeerXTech Baileys — v7.0.0-rc17
 
 **Fork of [@WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys) — patched for WhatsApp November 2026 compatibility.**
 
@@ -24,7 +24,7 @@ It fixes all breaking issues introduced by WhatsApp's **November 2026** protocol
 
 ---
 
-## ✅ Fixes in v7.0.0-rc16
+## ✅ Fixes in v7.0.0-rc17
 
 ### 1. `Platform.WEB` → `Platform.MACOS` (Critical)
 **File:** `src/Utils/validate-connection.ts`
@@ -105,7 +105,7 @@ npm install qadeerxtechxbaileys
 ### In your `package.json`
 ```json
 "dependencies": {
-  "qadeerxtechxbaileys": "^7.0.0-rc16"
+  "qadeerxtechxbaileys": "^7.0.0-rc17"
 }
 ```
 Then run `npm install` once — that's it.
@@ -146,7 +146,7 @@ Use responsibly and in accordance with WhatsApp's Terms of Service.
 
 <div align="center">
 
-**QadeerXTech Baileys v7.0.0-rc16** — Maintained by QadeerXTech  
+**QadeerXTech Baileys v7.0.0-rc17** — Maintained by QadeerXTech  
 Based on [RedxBaileys](https://github.com/AbdulRehman19721986/RedxBaileys) by Abdul Rehman Rajpoot  
 Based on [WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys)
 

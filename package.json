@@ -1,7 +1,7 @@
 {
   "name": "qadeerxtechxbaileys",
   "type": "module",
-  "version": "7.0.0-rc16",
+  "version": "7.0.0-rc17",
   "description": "QadeerXTech Baileys - a WebSockets library for interacting with WhatsApp Web",
   "keywords": [
     "whatsapp",
