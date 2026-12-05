@@ -65,6 +65,8 @@ export declare function generateThumbnail(file: string, mediaType: 'video' | 'im
 }>;
 export declare const getHttpStream: (url: string | URL, options?: RequestInit & {
     isStream?: true;
+    /** when set, redirects are followed only to URLs this accepts; others throw */
+    isAllowedRedirect?: (url: URL) => boolean;
 }) => Promise<Readable>;
 type EncryptedStreamOptions = {
     saveOriginalFileIfRequired?: boolean;
@@ -90,6 +92,8 @@ export type MediaDownloadOptions = {
 };
 export declare const getUrlFromDirectPath: (directPath: string, host?: string) => string;
 export declare const downloadContentFromMessage: ({ mediaKey, directPath, url }: DownloadableMessage, type: MediaType, opts?: MediaDownloadOptions) => Promise<Transform>;
+/** Whether a host may serve WhatsApp media. Only WhatsApp's own domain is accepted. */
+export declare const isWhatsAppMediaHost: (host: string) => boolean;
 /**
  * Decrypts and downloads an AES256-CBC encrypted file given the keys.
  * Assumes the SHA256 of the plaintext is appended to the end of the ciphertext
@@ -102,6 +106,10 @@ type MediaUploadResult = {
     meta_hmac?: string;
     ts?: number;
     fbid?: number;
+    thumbnail_info?: {
+        thumbnail_direct_path?: string;
+        thumbnail_sha256?: string;
+    };
 };
 export type UploadParams = {
     url: string;

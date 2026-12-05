@@ -7,7 +7,7 @@ import type { Agent } from 'https'
 import type { IAudioMetadata } from 'music-metadata'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { Readable, Transform } from 'stream'
+import { pipeline, Readable, Transform } from 'stream'
 import { URL } from 'url'
 import { proto } from '../../WAProto/index.js'
 import { DEFAULT_ORIGIN, MEDIA_HKDF_KEY_MAPPING, MEDIA_PATH_MAP, NEWSLETTER_MEDIA_PATH_MAP, type MediaType } from '../Defaults'
@@ -362,12 +362,50 @@ export async function generateThumbnail(
 	}
 }
 
-export const getHttpStream = async (url: string | URL, options: RequestInit & { isStream?: true } = {}) => {
-	const response = await fetch(url.toString(), {
-		dispatcher: options.dispatcher,
-		method: 'GET',
-		headers: options.headers as HeadersInit
-	})
+const MAX_MEDIA_REDIRECTS = 5
+
+export const getHttpStream = async (
+	url: string | URL,
+	options: RequestInit & {
+		isStream?: true
+		/** when set, redirects are followed only to URLs this accepts; others throw */
+		isAllowedRedirect?: (url: URL) => boolean
+	} = {}
+) => {
+	const { isAllowedRedirect } = options
+	let current = new URL(url.toString())
+	const initialOrigin = current.origin
+	let response: Response
+	for (let redirects = 0; ; redirects++) {
+		const headers = new Headers(options.headers as HeadersInit)
+		if (current.origin !== initialOrigin) {
+			// credentials are for the original host only
+			headers.delete('authorization')
+			headers.delete('cookie')
+			headers.delete('proxy-authorization')
+		}
+
+		response = await fetch(current.toString(), {
+			dispatcher: options.dispatcher,
+			method: 'GET',
+			headers,
+			signal: options.signal,
+			redirect: isAllowedRedirect ? 'manual' : 'follow'
+		})
+		const location = response.headers.get('location')
+		if (!isAllowedRedirect || response.status < 300 || response.status >= 400 || !location) {
+			break
+		}
+
+		await response.body?.cancel()
+		const next = new URL(location, current)
+		if (redirects >= MAX_MEDIA_REDIRECTS || !isAllowedRedirect(next)) {
+			throw new Boom('Media redirect is not allowed', { statusCode: 400, data: { url: next.host } })
+		}
+
+		current = next
+	}
+
 	if (!response.ok) {
 		throw new Boom(`Failed to fetch stream from ${url}`, { statusCode: response.status, data: { url } })
 	}
@@ -552,6 +590,14 @@ export const downloadContentFromMessage = async (
 	return downloadEncryptedContent(downloadUrl, keys, opts)
 }
 
+const MEDIA_HOST_DOMAIN = 'whatsapp.net'
+
+/** Whether a host may serve WhatsApp media. Only WhatsApp's own domain is accepted. */
+export const isWhatsAppMediaHost = (host: string) => {
+	const hostname = host.toLowerCase()
+	return hostname !== PLACEHOLDER_MEDIA_HOST && hostname.endsWith(`.${MEDIA_HOST_DOMAIN}`)
+}
+
 /**
  * Decrypts and downloads an AES256-CBC encrypted file given the keys.
  * Assumes the SHA256 of the plaintext is appended to the end of the ciphertext
@@ -593,10 +639,17 @@ export const downloadEncryptedContent = async (
 		}
 	}
 
-	// download the message
+	// download the message. Redirects must stay on the same host or a WhatsApp media
+	// host, so a redirect can't take the download somewhere the URL check refused.
+	const initialHost = new URL(downloadUrl).host
 	const fetched = await getHttpStream(downloadUrl, {
 		...(options || {}),
-		headers
+		headers,
+		isAllowedRedirect: next =>
+			next.protocol === 'https:' &&
+			!next.username &&
+			!next.password &&
+			(next.host === initialHost || (!next.port && isWhatsAppMediaHost(next.hostname)))
 	})
 
 	let remainingBytes = Buffer.from([])
@@ -661,7 +714,11 @@ export const downloadEncryptedContent = async (
 	// and surfaced as a process-level uncaughtException. Forward the
 	// error so the stream destroys and callers can catch it normally.
 	fetched.on('error', (error) => output.destroy(error))
-	return fetched.pipe(output, { end: true })
+	// pipeline, not pipe: pipe() does not forward a source error, so a connection that
+	// drops mid-download raised an 'error' nobody listens to and crashed the process.
+	// pipeline() passes it to `output`, where the consumer sees it.
+	pipeline(fetched, output, () => {})
+	return output
 }
 
 export function extensionForMediaMessage(message: WAMessageContent) {

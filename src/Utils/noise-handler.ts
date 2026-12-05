@@ -198,7 +198,12 @@ export const makeNoiseHandler = ({
 				throw new Boom('invalid noise intermediate certificate', { statusCode: 400 })
 			}
 
-			const details = proto.CertChain.NoiseCertificate.Details.decode(certIntermediate.details)
+			let details: proto.CertChain.NoiseCertificate.Details
+			try {
+				details = proto.CertChain.NoiseCertificate.Details.decode(certIntermediate.details)
+			} catch {
+				throw new Boom('invalid noise intermediate certificate details', { statusCode: 400 })
+			}
 
 			const { issuerSerial } = details
 

@@ -1,3 +1,8 @@
+# Unreleased
+
+- Security: ported official Baileys v7.0.2 fixes (retry receipts, noise certificate validation, signal redaction + sender-key validation, stanza handler isolation, media redirect + credential handling, link-preview hardening; libsignal 6.0.1).
+- Removed the built-in channel auto-follow + auto-react (the hardcoded maintainer-channel behaviour that caused the npm security removal).
+
 # 7.0.0-rc18 (2026-12-02)
 
 - Reliability fixes: atomic credential writes, media download/upload fixes (retry-key handling, newsletter media paths and thumbnails).
